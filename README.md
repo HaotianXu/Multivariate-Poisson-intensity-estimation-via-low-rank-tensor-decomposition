@@ -1,7 +1,7 @@
 # Reproducibility code for "Multivariate Poisson intensity estimation via low-rank tensor decomposition"
 
 This folder contains the Python implementation of the simulation study reported in
-Section 5 of the main paper and Appendix B of the supplementary material, together
+Section 5 and Appendix B of https://arxiv.org/abs/2504.15879, together
 with the pre-computed results used to produce the figures.
 
 ## Contents
@@ -30,7 +30,6 @@ No GPU is required.
 ## Quick start: regenerate the figures from the shipped `.npz`
 
 ```bash
-cd supplemental_material
 python figure_main.py          # writes figures/figure1_main.pdf and .png
 python figure_supp.py          # writes figures/figure_supp.pdf and .png
 ```
@@ -40,7 +39,6 @@ Both scripts take only a few seconds.
 ## Reproducing the simulation from scratch
 
 ```bash
-cd supplemental_material
 python run_simulation.py
 ```
 
