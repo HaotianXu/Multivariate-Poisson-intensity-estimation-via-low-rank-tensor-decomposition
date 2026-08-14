@@ -1,150 +1,206 @@
-# Reproducibility code for "Multivariate Poisson intensity estimation via low-rank tensor decomposition"
+# Reproducibility materials
 
-This folder contains the Python implementation of the simulation study reported in
-Section 5 and Appendix B of https://arxiv.org/abs/2504.15879, together
-with the pre-computed results used to produce the figures.
+Paper: **Multivariate Poisson intensity estimation via low-rank tensor decomposition**
 
-## Contents
+This archive contains the data, code, and saved outputs needed to reproduce
+every numerical and graphical result in the paper that is not a hand-drawn
+methodological schematic. A reviewer who installs the dependencies in
+`requirements.txt` and follows the steps below should obtain the same figures
+and tables that appear in the main paper and supplementary material.
 
-| File | Purpose |
-|------|---------|
-| `common.py` | Scenario intensities (S1-S7), Poisson process simulation, hat-spline basis, greedy correlation clustering, tensor primitives (matricization, soft-SVT, mode product, Tucker rank selection, gamma CV). |
-| `kie.py` | Gaussian kernel intensity estimator (KIE) baseline with Scott's-rule bandwidth and optional subsampling. |
-| `tensor_matrix_original.py` | Local-basis Matrix/Tensor estimator, per-`(s, m)` aggregation (reference implementation). |
-| `tensor_matrix_optimized.py` | Same estimator with two optimizations: full D-mode coefficient-tensor caching and pre-SVD oracle CV. |
-| `run_simulation.py` | Driver. Iterates over `(scenario, D, rep)`, runs KIE and Matrix/Tensor (with `m in {4,6,8}` and `s in {2,...,D}`), saves results to `simulation_results.npz` with resume-aware schema versioning. |
-| `figure_main.py` | Reproduces Figure 4 of the main paper (panels S1-S4). |
-| `figure_supp.py` | Reproduces the supplementary figure (panels S5-S7). |
-| `simulation_results.npz` | Pre-computed results from 100 Monte-Carlo replicates per `(scenario, D)`. Loading this file allows the figures to be regenerated without re-running the simulation. |
-| `figures/` | Output directory for `figure1_main.{pdf,png}` and `figure_supp.{pdf,png}`. |
+Byte-identical helper modules used by multiple real-data applications are
+centralized in the installable `tensor_intensity_repro` package. The
+application entry scripts and application-specific estimator implementations
+remain in their original folders.
 
-## Dependencies
+## 1. Top-level structure
 
-- Python 3.9 or later
-- NumPy (1.22+)
-- Matplotlib (3.5+, used only by `figure_*.py`)
-- (Optional) PyTorch — only imported in `run_simulation.py` to pin `torch.set_num_threads(1)` in worker processes; if it is not installed, the import is silently skipped.
-
-No GPU is required.
-
-## Quick start: regenerate the figures from the shipped `.npz`
-
-```bash
-python figure_main.py          # writes figures/figure1_main.pdf and .png
-python figure_supp.py          # writes figures/figure_supp.pdf and .png
+```text
+reproducibility_materials/
+├── README.md                  (this file)
+├── LICENSE                    (MIT license for authors' code)
+├── DATA_DICTIONARY.md         (variables, types, and units)
+├── .gitignore                 (excludes OS and Python-generated files)
+├── requirements.txt           (Python dependencies + local package)
+├── pyproject.toml             (shared-library package metadata)
+├── src/tensor_intensity_repro/
+│   └── regional/              (distance, KDE, basis, and sampling helpers)
+├── simulations/               (Section 5; Appendix B; Appendix F.4)
+│   ├── README.md
+│   ├── common.py              (scenarios, basis, tensor primitives)
+│   ├── kie.py                 (KIE baseline)
+│   ├── tensor_matrix_optimized.py
+│   ├── tensor_matrix_original.py
+│   ├── run_simulation.py      (driver for the (scenario, D, rep) grid)
+│   ├── figure_main.py         (Figure 4 of the main paper)
+│   ├── figure_supp.py         (supplementary figure, Appendix B)
+│   ├── simulation_results.npz (pre-computed 100-rep grid)
+│   └── figures/
+└── real_data/
+    ├── usgs_national_earthquake/   (Section 5.4)
+    │   ├── README.md
+    │   ├── code/
+    │   ├── data/                   (earthquake.csv, USGS)
+    │   ├── shapefiles/
+    │   └── figures/
+    ├── noaa_tornado/                (Appendix C.1)
+    │   ├── README.md
+    │   ├── code/
+    │   ├── data/
+    │   ├── shapefiles/
+    │   ├── outputs/
+    │   └── figures/
+    └── california_nevada_earthquake/ (Appendix C.2)
+        ├── README.md
+        ├── code/
+        ├── data/                    (data.csv, regional USGS subset)
+        ├── shapefiles/
+        ├── outputs/
+        └── figures/
 ```
 
-Both scripts take only a few seconds.
+Each subfolder has a local `README.md` that documents its inputs, outputs,
+shapefile requirements, default settings, and example commands. This top-level
+README only orients the reviewer to the overall workflow.
 
-## Reproducing the simulation from scratch
+## 2. Environment setup
+
+Python 3.10 or later is required. From the top of the archive:
 
 ```bash
-python run_simulation.py
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
-This writes (and resumes from) `simulation_results.npz` in the same folder, and
-appends a log to `simulation_results.log`. On a multi-core workstation the full
-sweep (7 scenarios × 5 dimensions × 100 reps) takes a few hours; the runtime is
-dominated by the `D=5` and `D=6` cells.
+Run the install from this top-level directory: the `-e .` entry in
+`requirements.txt` installs the shared local package.
 
-The driver supports re-entry: on each launch it loads the existing `.npz`, finds
-the `(scenario, D, rep)` cells whose `done` flag is unset, and only computes
-those. Killing the process and restarting it is safe.
+## 3. What each block reproduces
 
-### Configuration
-
-All toggles are constants at the top of `run_simulation.py` (lines ~55-90):
-
-| Constant | Default | Meaning |
+| Paper artifact | Location | Script |
 |---|---|---|
-| `SCENARIO_NAMES` | `("S1",...,"S7")` | Subset of scenarios to run. |
-| `D_VALUES` | `(2, 3, 4, 5, 6)` | Dimensions to sweep. |
-| `M_VALUES` | `(4, 6, 8)` | Per-coordinate basis sizes. |
-| `MC_REPS` | `100` | Number of Monte-Carlo replicates per `(scenario, D)`. |
-| `DEFAULT_N_FOR_D` | `100_000` for every `D` | Number of point-process realizations per replicate. |
-| `GRID_PER_DIM` | `6` | Test grid: `6^D` points per replicate. |
-| `FAST_AGGREGATION` | `True` | Use `tensor_matrix_optimized` (recommended). Set `False` to validate against the reference `tensor_matrix_original`; the two paths produce numerically identical estimators. |
-| `CV_OBJECTIVE` | `"oracle"` | See note below. |
-| `WORKERS_BY_D` | `{2:14, 3:12, 4:10, 5:10, 6:6}` | Number of parallel worker processes per dimension. **Reduce these to match your machine** (e.g. set every entry to `os.cpu_count() // 2`). |
-| `SEED_BASE` | `2026` | Master seed; results are deterministic at fixed seed. |
+| Figure 4 (simulation, S1--S4)        | main paper, Section 5.3                       | `simulations/figure_main.py` |
+| Figure 5 (CONUS earthquake maps)     | main paper, Section 5.4                       | `real_data/usgs_national_earthquake/code/plot-Section5.4.py` |
+| Table 2 (earthquake SW2)             | main paper, Section 5.4                       | `real_data/usgs_national_earthquake/code/sw2-Section5.4.py` |
+| Supp. simulation figure (S5--S7)     | supplement, Appendix B                        | `simulations/figure_supp.py` |
+| Tornado start/end intensity maps     | supplement, Appendix C.1                      | `real_data/noaa_tornado/code/plot_tornado_maps.py` |
+| Tornado SW2 table                    | supplement, Appendix C.1                      | `real_data/noaa_tornado/code/tornado.py` |
+| California--Nevada intensity maps    | supplement, Appendix C.2                      | `real_data/california_nevada_earthquake/code/plot_CalNev_earthquake_maps.py` |
+| California--Nevada SW2 table         | supplement, Appendix C.2                      | `real_data/california_nevada_earthquake/code/CalNev_earthquake.py` |
+| Runtime table (Appendix F.4)         | supplement                                    | derived from `simulations/simulation_results.npz` (per-cell `*_time_local_*` keys) |
 
-### Important: `CV_OBJECTIVE = "oracle"`
+Figures 1, 2, and 3 of the main paper are illustrative schematics not
+generated by code.
 
-The threshold `gamma` for the matrix soft-SVT estimator (`s=2`) is selected by
-k-fold CV. The driver supports two objectives:
+## 4. Reproduction order
 
-- `"oracle"` — minimizes the relative L² error against the true intensity
-  `lam_true` evaluated on a probe sample. 
-- `"frobenius"` — minimizes `||B_test - softSVT(B_train, gamma)||_F` in k-fold
-  CV. Fully data-driven; reproduces the practical procedure that a real user
-  would run.
+The fastest path through the materials is **figure regeneration from the
+shipped saved outputs**, which takes only a few minutes total. Re-running the
+full simulation sweep from scratch takes hours; see step 4b.
 
-The driver prints a prominent warning whenever `CV_OBJECTIVE == "oracle"`. To
-run the data-driven variant, change the constant to `"frobenius"` in
-`run_simulation.py:76`. Tensor-branch results (`s >= 3`) are unaffected; only
-the matrix branch (`s = 2`) changes.
+### 4a. Regenerate figures from shipped outputs (recommended first pass)
 
-## Reading `simulation_results.npz`
+```bash
+# Simulation figures (read simulation_results.npz; ~seconds each).
+cd simulations
+python figure_main.py
+python figure_supp.py
+cd ..
 
-Each cell stores per-replicate quantities under predictable keys:
+# Tornado maps (read outputs/X_*.npy; ~seconds).
+cd real_data/noaa_tornado
+python code/plot_tornado_maps.py
+cd ../..
 
-```python
-import numpy as np
-d = np.load("simulation_results.npz", allow_pickle=True)
-
-# KIE relative L^2 error for scenario S3 at D=4, all 100 reps:
-d["S3_D4_kie"]                  # shape (100,), NaN where rep failed
-
-# Matrix/Tensor relative L^2 error, scenario S3, D=4, s=2, m=6:
-d["S3_D4_local_s2_m6"]
-
-# Wall time for the same cell:
-d["S3_D4_time_local_s2_m6"]
-
-# Number of events observed per replicate:
-d["S3_D4_N_obs"]
-
-# Done flag per replicate (True iff the rep was completed):
-d["S3_D4_done"]
-
-# Per-rep metadata (gamma, selected Tucker ranks, cluster groups, errors):
-d["S3_D4_meta"]                 # dtype=object; each entry is a dict
+# California--Nevada maps (read outputs/X_*.npy; ~seconds).
+cd real_data/california_nevada_earthquake
+python code/plot_CalNev_earthquake_maps.py
+cd ../..
 ```
 
-Helper for collapsing across `s` (median over reps of the smallest median):
-see `_best_over_s_curve` in `figure_main.py` / `figure_supp.py`.
+### 4b. Re-run from scratch (optional)
 
-## Scenarios
+```bash
+# Simulation sweep (default: 7 scenarios x 5 dimensions x 100 reps; hours).
+# Reduce WORKERS_BY_D in run_simulation.py to match your machine.
+cd simulations
+python run_simulation.py
+cd ..
 
-The seven scenarios used in the paper. All are defined on `[0,1]^D`.
+# National earthquake (Section 5.4): two scripts, run in either order.
+cd real_data/usgs_national_earthquake
+python code/sw2-Section5.4.py
+python code/plot-Section5.4.py
+cd ../..
 
-| ID  | Description | Random per replicate? |
-|-----|-------------|-----------------------|
-| S1  | Neyman-Scott clustered process, parent kernels with `sigma = 0.35`, `kappa = 30` | parent locations |
-| S2  | Log-Gaussian Cox process via random Fourier features, `sigma^2 = 0.5`, kernel length `0.20` | latent field |
-| S3  | Three-component Gaussian mixture along the diagonal | deterministic |
-| S4  | Ginzburg-Landau-type smooth intensity (non-low-rank) | deterministic |
-| S5  | Piecewise-constant step intensity along the coordinate-mean direction | deterministic |
-| S6  | Cosine series with polynomial coefficient decay (`k^{-2}`) | deterministic |
-| S7  | Cosine series with exponential coefficient decay (`e^{-k}`) | deterministic |
+# NOAA tornado (Appendix C.1): set save_outputs = True near the top of
+# tornado.py before running, then run the plotting script.
+cd real_data/noaa_tornado
+python code/tornado.py
+python code/plot_tornado_maps.py
+cd ../..
 
-## Numerical notes
+# California--Nevada (Appendix C.2): set save_outputs = True near the top of
+# CalNev_earthquake.py before running, then run the plotting script.
+cd real_data/california_nevada_earthquake
+python code/CalNev_earthquake.py
+python code/plot_CalNev_earthquake_maps.py
+cd ../..
+```
 
-- BLAS/OpenMP are pinned to a single thread per worker (see the `os.environ`
-  block at the top of `run_simulation.py` and `common.py`). The parallelism
-  comes from `ProcessPoolExecutor`, not threaded BLAS. Do not undo this -
-  letting BLAS multi-thread inside each worker leads to oversubscription and
-  large slowdowns on most platforms.
-- All quantitative results in the paper use `FAST_AGGREGATION = True`. The
-  `original` path is retained as a slower reference implementation; setting
-  `FAST_AGGREGATION = False` should produce identical errors (modulo
-  floating-point order-of-summation noise far below the standard error).
-- Schema versioning: `run_simulation.py` writes a `_schema_version` key into
-  the `.npz`. Bumping `SCHEMA_VERSION` and adding entries to
-  `SCHEMA_INVALIDATIONS` lets a partial run be safely resumed after a code
-  change to a specific cell.
+## 5. Paper-figure / script-output filename map
 
-## Contact
+Some scripts save figures under names that differ from the filenames embedded
+in the paper LaTeX sources. The mapping is:
 
-Questions about the code or the simulation study should be addressed to the
-corresponding author of the paper.
+| Filename in paper LaTeX                          | File produced by the script               |
+|---|---|
+| `figureS1-S4_main.png`                           | `simulations/figures/figure1_main.png`    |
+| `figureS5-S7_supp.png`                           | `simulations/figures/figure_supp.png`     |
+| `Figure_11.png`                                  | `real_data/usgs_national_earthquake/figures/conus_intensity_maps_split1_ctx.png` |
+| `conus_start_marginal_maps1.png`                 | `real_data/noaa_tornado/figures/conus_start_marginal_maps.png` |
+| `conus_end_marginal_maps1.png`                   | `real_data/noaa_tornado/figures/conus_end_marginal_maps.png`   |
+| `earthquake_ca_nv_marginal_maps_counties1.png`   | `real_data/california_nevada_earthquake/figures/earthquake_ca_nv_marginal_maps_counties.png` |
+
+The figure contents are identical; only the filenames differ.
+
+## 6. Expected run time
+
+- Figure regeneration from shipped outputs: under one minute total.
+- Simulation re-run from scratch: roughly 12--24 hours on a modern laptop
+  with 4--14 parallel workers (dominated by the `D=5` and `D=6` cells).
+- National earthquake re-run (Section 5.4) with 30 random splits: roughly
+  6--10 hours on the hardware used for the reported experiments.
+- NOAA tornado re-run (Appendix C.1): roughly 1--2 hours.
+- California--Nevada re-run (Appendix C.2): roughly
+  30--50 minutes.
+
+## 7. Hardware
+
+A standard multi-core desktop or laptop with at least 16 GB of RAM is
+sufficient. No HPC cluster or GPU is required.
+
+## 8. Data sources
+
+- USGS Earthquake Catalog: <https://earthquake.usgs.gov/earthquakes/search/>
+- NOAA Storm Events Database: <https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/>
+
+The exact filtered files used in the paper are bundled in the corresponding
+`data/` folders so that the numerical and graphical results can be reproduced
+independently of subsequent updates to the public catalogs. The analysis
+variables, types, and units are summarized in
+[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md); filters and preprocessing are
+documented in the application READMEs and scripts.
+
+## 9. License
+
+Code in this archive is released under the [MIT License](LICENSE). The bundled
+real-data files are derived from publicly available U.S. federal agency
+sources (USGS, NOAA) and are redistributed under the terms of those sources.
+
+## 10. Contact
+
+Questions about the code or the reproducibility workflow should be addressed
+to the corresponding author of the paper.

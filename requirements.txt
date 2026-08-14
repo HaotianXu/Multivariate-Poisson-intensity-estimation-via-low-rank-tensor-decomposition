@@ -1,0 +1,34 @@
+# Reproducibility materials for
+# "Multivariate Poisson intensity estimation via low-rank tensor decomposition"
+#
+# Python >= 3.10 is required. The numerical results in the paper were produced
+# with Python 3.10 on macOS.
+#
+# Install the local shared-helper package used by the regional applications.
+# Run this requirements file from the repository root.
+-e .
+
+# Scientific Python packages used across the simulations and real-data applications.
+numpy>=1.24
+scipy>=1.10
+scikit-learn>=1.3
+pandas>=2.0
+matplotlib>=3.7
+
+# POT supports the optional full-Wasserstein helper in the shared regional
+# distance module. The reported SW2 calculations use the local exact
+# sliced-Wasserstein implementation.
+POT>=0.9
+
+# HTTPS downloading of NOAA Storm Events bulk CSV files in
+# real_data/noaa_tornado/code/tornado.py.
+requests
+certifi
+
+# Geospatial stack used by the real-data plotting scripts
+# (CONUS, California--Nevada maps, county boundaries).
+geopandas
+shapely
+pyproj
+rasterio
+contextily

@@ -1,12 +1,12 @@
-"""Reproduce the supplementary figure: relative L^2 error vs D for KIE and
-best Matrix/Tensor at each m. Three panels (Sinusoidal scenario removed).
+"""Reproduce the supplementary figure: relative L^2 error versus D for KIE
+and the best Matrix/Tensor estimator at each m for scenarios S5--S7.
 
 For each panel we plot:
   - KIE (gray dashed circles)
   - For m in {4, 6, 8}: median over reps of min_s(local_s_m{m}) per D
 
 The "best-over-s" curve combines matrix (s=2) and tensor (s>=3) into a single
-"Matrix/Tensor m={m}" line, mirroring the previous version's legend.
+"Matrix/Tensor m={m}" line.
 """
 import os
 import numpy as np

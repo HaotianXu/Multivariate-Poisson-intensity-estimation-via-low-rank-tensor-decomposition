@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tensor-intensity-repro"
+version = "1.0.0"
+description = "Shared code for reproducing multivariate Poisson intensity experiments"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [
+  { name = "Haotian Xu" },
+  { name = "Carlos Misael Madrid Padilla" },
+  { name = "Oscar Hernan Madrid Padilla" },
+  { name = "Daren Wang" },
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

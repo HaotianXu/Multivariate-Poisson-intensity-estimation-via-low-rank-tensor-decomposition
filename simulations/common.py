@@ -112,7 +112,7 @@ def _S2_pooled_grid(lam: Callable, n_processes: int, D: int,
     return pts, pids
 
 
-# S3: three Gaussian bumps along the diagonal. SIGMA=0.40 (was 0.20) keeps
+# S3: three Gaussian bumps along the diagonal. SIGMA=0.40 keeps
 # bump volume manageable in high D so per-process event count stays >1 at D=6,
 # letting Tucker recover the underlying rank-3 mixture structure.
 S3_SIGMA = 0.40

@@ -4,7 +4,7 @@ Imports the three method modules — KIE, tensor_matrix_original,
 tensor_matrix_optimized — and orchestrates the per-rep pipeline:
   - simulate the point process
   - run KIE
-  - run the local-basis Matrix/Tensor estimator (legacy or optimized)
+  - run the local-basis Matrix/Tensor estimator (reference or optimized)
   - aggregate per-rep results into a resume-aware npz with done/meta schema.
 
 Toggle FAST_AGGREGATION between the two tensor_matrix backends.
